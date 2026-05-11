@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Tracker Pro</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --primary-light: #dbeafe;
+  --danger: #dc2626;
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --gray-50: #f9fafb;
+  --gray-100: #f3f4f6;
+  --gray-200: #e5e7eb;
+  --gray-300: #d1d5db;
+  --gray-400: #9ca3af;
+  --gray-500: #6b7280;
+  --gray-600: #4b5563;
+  --gray-700: #374151;
+  --gray-800: #1f2937;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.06);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--gray-50); color: var(--gray-800); min-height:100vh; }
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Auth Screen */
+.auth-container { display:flex; justify-content:center; align-items:center; min-height:100vh; padding:20px; }
+.auth-box { background:#fff; border-radius:12px; box-shadow:var(--shadow-md); padding:40px; width:100%; max-width:400px; }
+.auth-box h1 { font-size:24px; margin-bottom:4px; text-align:center; }
+.auth-box .subtitle { color:var(--gray-500); text-align:center; margin-bottom:24px; font-size:14px; }
+.auth-box .tab-row { display:flex; margin-bottom:24px; border-bottom:2px solid var(--gray-200); }
+.auth-box .tab { flex:1; text-align:center; padding:10px; cursor:pointer; font-weight:500; color:var(--gray-400); border-bottom:2px solid transparent; margin-bottom:-2px; transition:all 0.2s; }
+.auth-box .tab.active { color:var(--primary); border-bottom-color:var(--primary); }
+.form-group { margin-bottom:16px; }
+.form-group label { display:block; font-size:13px; font-weight:500; color:var(--gray-600); margin-bottom:4px; }
+.form-group input, .form-group select { width:100%; padding:10px 12px; border:1px solid var(--gray-300); border-radius:var(--radius); font-size:14px; outline:none; transition:border 0.2s; }
+.form-group input:focus, .form-group select:focus { border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-light); }
+.btn { display:inline-flex; align-items:center; justify-content:center; padding:10px 20px; border:none; border-radius:var(--radius); font-size:14px; font-weight:500; cursor:pointer; transition:all 0.2s; }
+.btn-primary { background:var(--primary); color:#fff; }
+.btn-primary:hover { background:var(--primary-dark); }
+.btn-danger { background:var(--danger); color:#fff; }
+.btn-danger:hover { background:#b91c1c; }
+.btn-success { background:var(--success); color:#fff; }
+.btn-success:hover { background:#15803d; }
+.btn-outline { background:#fff; color:var(--gray-700); border:1px solid var(--gray-300); }
+.btn-outline:hover { background:var(--gray-50); }
+.btn-sm { padding:6px 12px; font-size:13px; }
+.btn-block { width:100%; }
+.alert { padding:10px 14px; border-radius:var(--radius); font-size:13px; margin-bottom:16px; }
+.alert-error { background:#fef2f2; color:var(--danger); border:1px solid #fecaca; }
+.alert-success { background:#f0fdf4; color:var(--success); border:1px solid #bbf7d0; }
+
+/* App Layout */
+.app { display:none; }
+.topbar { background:#fff; border-bottom:1px solid var(--gray-200); padding:0 24px; display:flex; align-items:center; justify-content:space-between; height:56px; position:sticky; top:0; z-index:100; }
+.topbar h1 { font-size:18px; color:var(--primary); }
+.topbar-right { display:flex; align-items:center; gap:12px; font-size:13px; }
+.topbar-right .user-name { color:var(--gray-600); }
+.badge { display:inline-block; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:600; text-transform:uppercase; }
+.badge-admin { background:var(--primary-light); color:var(--primary); }
+.sidebar { width:220px; background:#fff; border-right:1px solid var(--gray-200); position:fixed; top:56px; bottom:0; overflow-y:auto; }
+.sidebar-nav { padding:12px 0; }
+.sidebar-nav a { display:flex; align-items:center; gap:10px; padding:10px 20px; color:var(--gray-600); font-size:14px; font-weight:500; transition:all 0.15s; cursor:pointer; }
+.sidebar-nav a:hover { background:var(--gray-50); color:var(--gray-800); text-decoration:none; }
+.sidebar-nav a.active { background:var(--primary-light); color:var(--primary); border-right:3px solid var(--primary); }
+.sidebar-nav .section-label { padding:16px 20px 6px; font-size:11px; font-weight:600; text-transform:uppercase; color:var(--gray-400); letter-spacing:0.5px; }
+.main { margin-left:220px; padding:24px; min-height:calc(100vh - 56px); }
+.page { display:none; }
+.page.active { display:block; }
+.page-title { font-size:22px; font-weight:600; margin-bottom:20px; }
+
+/* Cards & Tables */
+.card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:24px; margin-bottom:20px; }
+.card h3 { font-size:16px; margin-bottom:16px; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th { text-align:left; padding:10px 12px; background:var(--gray-50); border-bottom:2px solid var(--gray-200); font-weight:600; color:var(--gray-600); font-size:13px; }
+td { padding:10px 12px; border-bottom:1px solid var(--gray-100); }
+tr:hover td { background:var(--gray-50); }
+.hours-input { width:60px; padding:6px 8px; border:1px solid var(--gray-300); border-radius:4px; text-align:center; font-size:14px; }
+.hours-input:focus { border-color:var(--primary); outline:none; box-shadow:0 0 0 2px var(--primary-light); }
+.total-cell { font-weight:700; color:var(--primary); }
+
+/* Filter bar */
+.filter-bar { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:20px; }
+.filter-bar .form-group { margin-bottom:0; min-width:160px; }
+
+/* Stats row */
+.stats-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:16px; margin-bottom:24px; }
+.stat-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; }
+.stat-card .stat-label { font-size:12px; color:var(--gray-500); text-transform:uppercase; font-weight:600; letter-spacing:0.3px; }
+.stat-card .stat-value { font-size:28px; font-weight:700; color:var(--gray-800); margin-top:4px; }
+.stat-card .stat-sub { font-size:12px; color:var(--gray-400); margin-top:2px; }
+
+/* Modal */
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:200; justify-content:center; align-items:center; }
+.modal-overlay.show { display:flex; }
+.modal { background:#fff; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,0.2); padding:28px; width:90%; max-width:440px; }
+.modal h3 { margin-bottom:16px; }
+.modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
+
+/* Responsive */
+@media(max-width:768px){
+  .sidebar { display:none; }
+  .main { margin-left:0; }
+  .filter-bar { flex-direction:column; }
+  .hours-input { width:50px; }
+}
+.hidden { display:none !important; }
+.loading { text-align:center; padding:40px; color:var(--gray-400); }
+.empty-state { text-align:center; padding:40px; color:var(--gray-400); }
+.empty-state p { margin-top:8px; }
+.text-right { text-align:right; }
+.text-center { text-align:center; }
+.mt-2 { margin-top:8px; }
+.mt-4 { margin-top:16px; }
+.mb-2 { margin-bottom:8px; }
+.mb-4 { margin-bottom:16px; }
+.gap-2 { gap:8px; }
+.flex { display:flex; }
+.items-center { align-items:center; }
+.justify-between { justify-content:space-between; }
+.inline-flex { display:inline-flex; }
+.tag { display:inline-block; padding:3px 10px; border-radius:12px; font-size:12px; background:var(--gray-100); color:var(--gray-600); }
+.tag-active { background:#dcfce7; color:var(--success); }
+.tag-inactive { background:#fee2e2; color:var(--danger); }
+</style>
+</head>
+<body>
+
+<!-- ==================== AUTH SCREEN ==================== -->
+<div id="authScreen" class="auth-container">
+  <div class="auth-box">
+    <h1>Time Tracker Pro</h1>
+    <p class="subtitle">Track hours across projects</p>
+    <div class="tab-row">
+      <div class="tab active" onclick="showAuthTab('login')">Log In</div>
+      <div class="tab" onclick="showAuthTab('signup')">Sign Up</div>
+    </div>
+    <div id="authError" class="alert alert-error hidden"></div>
+    <div id="loginForm">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="loginEmail" placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="Your password">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="doLogin()">Log In</button>
+    </div>
+    <div id="signupForm" class="hidden">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="signupName" placeholder="Jane Smith">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="signupEmail" placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label>Password (min 6 characters)</label>
+        <input type="password" id="signupPassword" placeholder="Choose a password">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="doSignup()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP ==================== -->
+<div id="app" class="app">
+  <div class="topbar">
+    <h1>Time Tracker Pro</h1>
+    <div class="topbar-right">
+      <span class="user-name" id="currentUserName"></span>
+      <span class="badge badge-admin hidden" id="adminBadge">Admin</span>
+      <button class="btn btn-outline btn-sm" onclick="doLogout()">Log Out</button>
+    </div>
+  </div>
+  <div class="sidebar">
+    <nav class="sidebar-nav">
+      <div class="section-label">Time Entry</div>
+      <a class="active" data-page="entry" onclick="showPage('entry')">&#128339; Enter Hours</a>
+      <a data-page="my-history" onclick="showPage('my-history')">&#128196; My History</a>
+      <div class="section-label admin-only">Administration</div>
+      <a data-page="all-timesheets" class="admin-only" onclick="showPage('all-timesheets')">&#128202; All Timesheets</a>
+      <a data-page="reports" class="admin-only" onclick="showPage('reports')">&#128200; Reports</a>
+      <a data-page="manage-projects" class="admin-only" onclick="showPage('manage-projects')">&#128193; Projects</a>
+      <a data-page="manage-users" class="admin-only" onclick="showPage('manage-users')">&#128101; Users</a>
+    </nav>
+  </div>
+  <div class="main">
+
+    <!-- PAGE: Enter Hours -->
+    <div id="page-entry" class="page active">
+      <h2 class="page-title">Enter Hours</h2>
+      <div class="card">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="form-group" style="min-width:200px">
+            <label>Week Starting (Monday)</label>
+            <input type="date" id="entryWeekDate" onchange="onWeekDateChange()">
+          </div>
+          <div style="padding-top:18px">
+            <button class="btn btn-outline btn-sm" onclick="shiftWeek(-1)">&larr; Prev</button>
+            <button class="btn btn-outline btn-sm" onclick="shiftWeek(1)">Next &rarr;</button>
+            <button class="btn btn-outline btn-sm" onclick="goToCurrentWeek()">This Week</button>
+          </div>
+        </div>
+        <div id="entryTableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Project</th>
+                <th class="text-center">Mon</th>
+                <th class="text-center">Tue</th>
+                <th class="text-center">Wed</th>
+                <th class="text-center">Thu</th>
+                <th class="text-center">Fri</th>
+                <th class="text-center">Sat</th>
+                <th class="text-center">Total</th>
+              </tr>
+            </thead>
+            <tbody id="entryTableBody"></tbody>
+            <tfoot>
+              <tr>
+                <td><strong>Daily Total</strong></td>
+                <td class="text-center total-cell" id="total-mon">0</td>
+                <td class="text-center total-cell" id="total-tue">0</td>
+                <td class="text-center total-cell" id="total-wed">0</td>
+                <td class="text-center total-cell" id="total-thu">0</td>
+                <td class="text-center total-cell" id="total-fri">0</td>
+                <td class="text-center total-cell" id="total-sat">0</td>
+                <td class="text-center total-cell" id="total-week">0</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="mt-4">
+          <button class="btn btn-primary" onclick="saveTimesheet()">Save Timesheet</button>
+          <span id="saveStatus" class="ml-2" style="margin-left:12px;font-size:13px;color:var(--success)"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: My History -->
+    <div id="page-my-history" class="page">
+      <h2 class="page-title">My Timesheet History</h2>
+      <div class="card" id="myHistoryContent"><div class="loading">Loading...</div></div>
+    </div>
+
+    <!-- PAGE: All Timesheets (Admin) -->
+    <div id="page-all-timesheets" class="page">
+      <h2 class="page-title">All Timesheets</h2>
+      <div class="card">
+        <div class="filter-bar">
+          <div class="form-group">
+            <label>Person</label>
+            <select id="filterPerson"><option value="">All People</option></select>
+          </div>
+          <div class="form-group">
+            <label>From</label>
+            <input type="date" id="filterFrom">
+          </div>
+          <div class="form-group">
+            <label>To</label>
+            <input type="date" id="filterTo">
+          </div>
+          <div style="padding-top:18px">
+            <button class="btn btn-primary btn-sm" onclick="loadAllTimesheets()">Apply</button>
+          </div>
+        </div>
+      </div>
+      <div id="allTimesheetsContent"><div class="loading">Loading...</div></div>
+    </div>
+
+    <!-- PAGE: Reports (Admin) -->
+    <div id="page-reports" class="page">
+      <h2 class="page-title">Reports &amp; Summaries</h2>
+      <div class="card">
+        <h3>Hours Summary</h3>
+        <div class="filter-bar">
+          <div class="form-group">
+            <label>Person</label>
+            <select id="reportPerson"><option value="">All People</option></select>
+          </div>
+          <div class="form-group">
+            <label>Project</label>
+            <select id="reportProject"><option value="">All Projects</option></select>
+          </div>
+          <div class="form-group">
+            <label>From</label>
+            <input type="date" id="reportFrom">
+          </div>
+          <div class="form-group">
+            <label>To</label>
+            <input type="date" id="reportTo">
+          </div>
+          <div style="padding-top:18px">
+            <button class="btn btn-primary btn-sm" onclick="generateReport()">Generate Report</button>
+          </div>
+        </div>
+      </div>
+      <div id="reportResults"></div>
+    </div>
+
+    <!-- PAGE: Manage Projects (Admin) -->
+    <div id="page-manage-projects" class="page">
+      <h2 class="page-title">Manage Projects</h2>
+      <div class="card">
+        <div class="flex items-center justify-between mb-4">
+          <h3 style="margin-bottom:0">Projects</h3>
+          <button class="btn btn-primary btn-sm" onclick="showAddProjectModal()">+ Add Project</button>
+        </div>
+        <table>
+          <thead><tr><th>Name</th><th>Status</th><th class="text-center">Actions</th></tr></thead>
+          <tbody id="projectsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PAGE: Manage Users (Admin) -->
+    <div id="page-manage-users" class="page">
+      <h2 class="page-title">Manage Users</h2>
+      <div class="card">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th class="text-center">Actions</th></tr></thead>
+          <tbody id="usersTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="projectModal">
+  <div class="modal">
+    <h3 id="projectModalTitle">Add Project</h3>
+    <div class="form-group">
+      <label>Project Name</label>
+      <input type="text" id="projectNameInput" placeholder="e.g. Project 4">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('projectModal')">Cancel</button>
+      <button class="btn btn-primary" id="projectModalSaveBtn" onclick="saveProject()">Add</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="timesheetDetailModal">
+  <div class="modal" style="max-width:600px">
+    <h3 id="detailModalTitle">Timesheet Detail</h3>
+    <div id="detailModalBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('timesheetDetailModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================
+// FIREBASE CONFIG — REPLACE WITH YOUR OWN VALUES
+// =====================================================
+const firebaseConfig = {
+ apiKey: "AIzaSyBnlclCltmJ8pO3mmKCCQOtuVFCsdRbwa0",
+  authDomain: "time-tracker-pro-d3e9b.firebaseapp.com",
+  projectId: "time-tracker-pro-d3e9b",
+  storageBucket: "time-tracker-pro-d3e9b.firebasestorage.app",
+  messagingSenderId: "206835051511",
+  appId: "1:206835051511:web:51998fed88f2c1b0bcdcf2"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// =====================================================
+// STATE
+// =====================================================
+let currentUser = null;
+let currentUserProfile = null;
+let projects = [];
+let allUsers = [];
+const DAYS = ['mon','tue','wed','thu','fri','sat'];
+const DAY_LABELS = ['Mon','Tue','Wed','Thu','Fri','Sat'];
+let editingProjectId = null;
+
+// =====================================================
+// AUTH
+// =====================================================
+function showAuthTab(tab) {
+  document.querySelectorAll('.auth-box .tab').forEach(t => t.classList.remove('active'));
+  if (tab === 'login') {
+    document.querySelectorAll('.auth-box .tab')[0].classList.add('active');
+    document.getElementById('loginForm').classList.remove('hidden');
+    document.getElementById('signupForm').classList.add('hidden');
+  } else {
+    document.querySelectorAll('.auth-box .tab')[1].classList.add('active');
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('signupForm').classList.remove('hidden');
+  }
+  document.getElementById('authError').classList.add('hidden');
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pw = document.getElementById('loginPassword').value;
+  if (!email || !pw) return showAuthError('Please enter email and password.');
+  try {
+    await auth.signInWithEmailAndPassword(email, pw);
+  } catch (e) {
+    showAuthError(e.message);
+  }
+}
+
+async function doSignup() {
+  const name = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const pw = document.getElementById('signupPassword').value;
+  if (!name || !email || !pw) return showAuthError('Please fill in all fields.');
+  if (pw.length < 6) return showAuthError('Password must be at least 6 characters.');
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, pw);
+    await cred.user.updateProfile({ displayName: name });
+    // Check if this is the first user — make them admin
+    const usersSnap = await db.collection('users').get();
+    const role = usersSnap.empty ? 'admin' : 'user';
+    await db.collection('users').doc(cred.user.uid).set({
+      email: email,
+      displayName: name,
+      role: role,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    if (usersSnap.empty) {
+      await seedDefaultProjects();
+    }
+  } catch (e) {
+    showAuthError(e.message);
+  }
+}
+
+function doLogout() {
+  auth.signOut();
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('authError');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+async function seedDefaultProjects() {
+  const defaults = ['Admin', 'Sales', 'Project 1', 'Project 2', 'Project 3'];
+  const batch = db.batch();
+  defaults.forEach((name, i) => {
+    const ref = db.collection('projects').doc();
+    batch.set(ref, { name, active: true, order: i, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  });
+  await batch.commit();
+}
+
+// Auth state listener
+auth.onAuthStateChanged(async (user) => {
+  if (user) {
+    currentUser = user;
+    const doc = await db.collection('users').doc(user.uid).get();
+    if (!doc.exists) {
+      // Profile missing — create it
+      const usersSnap = await db.collection('users').get();
+      const role = usersSnap.size <= 1 ? 'admin' : 'user';
+      await db.collection('users').doc(user.uid).set({
+        email: user.email,
+        displayName: user.displayName || user.email,
+        role: role,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      currentUserProfile = { email: user.email, displayName: user.displayName || user.email, role };
+    } else {
+      currentUserProfile = doc.data();
+    }
+    enterApp();
+  } else {
+    currentUser = null;
+    currentUserProfile = null;
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+  }
+});
+
+// =====================================================
+// APP INIT
+// =====================================================
+async function enterApp() {
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('currentUserName').textContent = currentUserProfile.displayName;
+  const isAdmin = currentUserProfile.role === 'admin';
+  document.getElementById('adminBadge').classList.toggle('hidden', !isAdmin);
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.classList.toggle('hidden', !isAdmin);
+  });
+  await loadProjects();
+  await loadAllUsers();
+  goToCurrentWeek();
+  showPage('entry');
+}
+
+// =====================================================
+// PROJECTS
+// =====================================================
+async function loadProjects() {
+  const snap = await db.collection('projects').orderBy('order').get();
+  projects = [];
+  snap.forEach(doc => projects.push({ id: doc.id, ...doc.data() }));
+}
+
+function getActiveProjects() {
+  return projects.filter(p => p.active);
+}
+
+function renderProjectsTable() {
+  const tbody = document.getElementById('projectsTableBody');
+  tbody.innerHTML = projects.map(p => `
+    <tr>
+      <td>${esc(p.name)}</td>
+      <td><span class="tag ${p.active ? 'tag-active' : 'tag-inactive'}">${p.active ? 'Active' : 'Inactive'}</span></td>
+      <td class="text-center">
+        <button class="btn btn-outline btn-sm" onclick="editProject('${p.id}')">Rename</button>
+        <button class="btn btn-sm ${p.active ? 'btn-danger' : 'btn-success'}" onclick="toggleProject('${p.id}', ${!p.active})">${p.active ? 'Deactivate' : 'Activate'}</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function showAddProjectModal() {
+  editingProjectId = null;
+  document.getElementById('projectModalTitle').textContent = 'Add Project';
+  document.getElementById('projectNameInput').value = '';
+  document.getElementById('projectModalSaveBtn').textContent = 'Add';
+  openModal('projectModal');
+}
+
+function editProject(id) {
+  const p = projects.find(x => x.id === id);
+  editingProjectId = id;
+  document.getElementById('projectModalTitle').textContent = 'Rename Project';
+  document.getElementById('projectNameInput').value = p.name;
+  document.getElementById('projectModalSaveBtn').textContent = 'Save';
+  openModal('projectModal');
+}
+
+async function saveProject() {
+  const name = document.getElementById('projectNameInput').value.trim();
+  if (!name) return;
+  if (editingProjectId) {
+    await db.collection('projects').doc(editingProjectId).update({ name });
+  } else {
+    await db.collection('projects').add({
+      name, active: true, order: projects.length,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+  closeModal('projectModal');
+  await loadProjects();
+  renderProjectsTable();
+}
+
+async function toggleProject(id, active) {
+  await db.collection('projects').doc(id).update({ active });
+  await loadProjects();
+  renderProjectsTable();
+}
+
+// =====================================================
+// USERS
+// =====================================================
+async function loadAllUsers() {
+  const snap = await db.collection('users').get();
+  allUsers = [];
+  snap.forEach(doc => allUsers.push({ id: doc.id, ...doc.data() }));
+}
+
+function renderUsersTable() {
+  const tbody = document.getElementById('usersTableBody');
+  tbody.innerHTML = allUsers.map(u => {
+    const isSelf = u.id === currentUser.uid;
+    return `<tr>
+      <td>${esc(u.displayName)}</td>
+      <td>${esc(u.email)}</td>
+      <td><span class="badge ${u.role==='admin'?'badge-admin':''}">${u.role}</span></td>
+      <td class="text-center">
+        ${!isSelf ? (u.role === 'admin'
+          ? `<button class="btn btn-outline btn-sm" onclick="setUserRole('${u.id}','user')">Revoke Admin</button>`
+          : `<button class="btn btn-primary btn-sm" onclick="setUserRole('${u.id}','admin')">Make Admin</button>`)
+        : '<span style="color:var(--gray-400);font-size:12px">You</span>'}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function setUserRole(uid, role) {
+  await db.collection('users').doc(uid).update({ role });
+  await loadAllUsers();
+  renderUsersTable();
+}
+
+// =====================================================
+// TIME ENTRY
+// =====================================================
+function getMonday(d) {
+  d = new Date(d);
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  return new Date(d.setDate(diff));
+}
+
+function formatDate(d) {
+  return d.toISOString().split('T')[0];
+}
+
+function goToCurrentWeek() {
+  const mon = getMonday(new Date());
+  document.getElementById('entryWeekDate').value = formatDate(mon);
+  onWeekDateChange();
+}
+
+function shiftWeek(dir) {
+  const inp = document.getElementById('entryWeekDate');
+  const d = new Date(inp.value);
+  d.setDate(d.getDate() + dir * 7);
+  inp.value = formatDate(getMonday(d));
+  onWeekDateChange();
+}
+
+async function onWeekDateChange() {
+  const weekDate = document.getElementById('entryWeekDate').value;
+  if (!weekDate) return;
+  const monday = getMonday(new Date(weekDate + 'T00:00:00'));
+  document.getElementById('entryWeekDate').value = formatDate(monday);
+  await loadProjects();
+  const active = getActiveProjects();
+  // Load existing data for this week
+  const snap = await db.collection('timesheets')
+    .where('userId', '==', currentUser.uid)
+    .where('weekStart', '==', formatDate(monday))
+    .limit(1).get();
+  let existing = {};
+  if (!snap.empty) {
+    existing = snap.docs[0].data().entries || {};
+  }
+  renderEntryTable(active, existing);
+}
+
+function renderEntryTable(activeProjects, existingData) {
+  const tbody = document.getElementById('entryTableBody');
+  tbody.innerHTML = activeProjects.map(p => {
+    const cells = DAYS.map(day => {
+      const val = (existingData[day] && existingData[day][p.id]) || '';
+      return `<td class="text-center"><input class="hours-input" type="number" min="0" max="24" step="0.25" data-project="${p.id}" data-day="${day}" value="${val}" oninput="updateTotals()"></td>`;
+    }).join('');
+    return `<tr><td>${esc(p.name)}</td>${cells}<td class="text-center total-cell" id="row-total-${p.id}">0</td></tr>`;
+  }).join('');
+  updateTotals();
+}
+
+function updateTotals() {
+  const active = getActiveProjects();
+  const dayTotals = {};
+  DAYS.forEach(d => dayTotals[d] = 0);
+  let weekTotal = 0;
+  active.forEach(p => {
+    let rowTotal = 0;
+    DAYS.forEach(day => {
+      const inp = document.querySelector(`input[data-project="${p.id}"][data-day="${day}"]`);
+      const v = parseFloat(inp?.value) || 0;
+      dayTotals[day] += v;
+      rowTotal += v;
+    });
+    const rowEl = document.getElementById(`row-total-${p.id}`);
+    if (rowEl) rowEl.textContent = rowTotal.toFixed(2).replace(/\.00$/,'');
+  });
+  DAYS.forEach(day => {
+    document.getElementById(`total-${day}`).textContent = dayTotals[day].toFixed(2).replace(/\.00$/,'');
+    weekTotal += dayTotals[day];
+  });
+  document.getElementById('total-week').textContent = weekTotal.toFixed(2).replace(/\.00$/,'');
+}
+
+async function saveTimesheet() {
+  const weekStart = document.getElementById('entryWeekDate').value;
+  if (!weekStart) return;
+  const active = getActiveProjects();
+  const entries = {};
+  let totalHours = 0;
+  DAYS.forEach(day => {
+    entries[day] = {};
+    active.forEach(p => {
+      const inp = document.querySelector(`input[data-project="${p.id}"][data-day="${day}"]`);
+      const v = parseFloat(inp?.value) || 0;
+      if (v > 0) {
+        entries[day][p.id] = v;
+        totalHours += v;
+      }
+    });
+  });
+  // Check if existing doc
+  const snap = await db.collection('timesheets')
+    .where('userId', '==', currentUser.uid)
+    .where('weekStart', '==', weekStart)
+    .limit(1).get();
+  const data = {
+    userId: currentUser.uid,
+    userEmail: currentUser.email,
+    userName: currentUserProfile.displayName,
+    weekStart,
+    entries,
+    totalHours,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  if (!snap.empty) {
+    await db.collection('timesheets').doc(snap.docs[0].id).update(data);
+  } else {
+    data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+    await db.collection('timesheets').add(data);
+  }
+  const st = document.getElementById('saveStatus');
+  st.textContent = 'Saved successfully!';
+  setTimeout(() => st.textContent = '', 3000);
+}
+
+// =====================================================
+// MY HISTORY
+// =====================================================
+async function loadMyHistory() {
+  const snap = await db.collection('timesheets')
+    .where('userId', '==', currentUser.uid)
+    .orderBy('weekStart', 'desc')
+    .get();
+  const container = document.getElementById('myHistoryContent');
+  if (snap.empty) {
+    container.innerHTML = '<div class="empty-state"><p>No timesheets found. Enter hours on the main page.</p></div>';
+    return;
+  }
+  let html = '<table><thead><tr><th>Week Starting</th><th class="text-center">Total Hours</th><th class="text-center">Actions</th></tr></thead><tbody>';
+  snap.forEach(doc => {
+    const d = doc.data();
+    html += `<tr>
+      <td>${d.weekStart}</td>
+      <td class="text-center">${(d.totalHours||0).toFixed(2).replace(/\.00$/,'')}</td>
+      <td class="text-center">
+        <button class="btn btn-outline btn-sm" onclick="viewTimesheetDetail('${doc.id}')">View</button>
+        <button class="btn btn-outline btn-sm" onclick="editTimesheetWeek('${d.weekStart}')">Edit</button>
+      </td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+function editTimesheetWeek(weekStart) {
+  document.getElementById('entryWeekDate').value = weekStart;
+  showPage('entry');
+  onWeekDateChange();
+}
+
+// =====================================================
+// ALL TIMESHEETS (Admin)
+// =====================================================
+async function loadAllTimesheets() {
+  let query = db.collection('timesheets').orderBy('weekStart', 'desc');
+  const personId = document.getElementById('filterPerson').value;
+  const from = document.getElementById('filterFrom').value;
+  const to = document.getElementById('filterTo').value;
+  if (personId) {
+    query = db.collection('timesheets').where('userId', '==', personId).orderBy('weekStart', 'desc');
+  }
+  const snap = await query.get();
+  let docs = [];
+  snap.forEach(doc => docs.push({ id: doc.id, ...doc.data() }));
+  if (from) docs = docs.filter(d => d.weekStart >= from);
+  if (to) docs = docs.filter(d => d.weekStart <= to);
+  const container = document.getElementById('allTimesheetsContent');
+  if (docs.length === 0) {
+    container.innerHTML = '<div class="card"><div class="empty-state"><p>No timesheets match your filters.</p></div></div>';
+    return;
+  }
+  let totalHours = docs.reduce((s, d) => s + (d.totalHours || 0), 0);
+  let html = `<div class="stats-row">
+    <div class="stat-card"><div class="stat-label">Timesheets</div><div class="stat-value">${docs.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Total Hours</div><div class="stat-value">${totalHours.toFixed(1)}</div></div>
+  </div>`;
+  html += '<div class="card"><table><thead><tr><th>Person</th><th>Week Starting</th><th class="text-center">Hours</th><th class="text-center">Actions</th></tr></thead><tbody>';
+  docs.forEach(d => {
+    html += `<tr>
+      <td>${esc(d.userName)}</td>
+      <td>${d.weekStart}</td>
+      <td class="text-center">${(d.totalHours||0).toFixed(2).replace(/\.00$/,'')}</td>
+      <td class="text-center"><button class="btn btn-outline btn-sm" onclick="viewTimesheetDetail('${d.id}')">View</button></td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  container.innerHTML = html;
+}
+
+async function viewTimesheetDetail(docId) {
+  const doc = await db.collection('timesheets').doc(docId).get();
+  if (!doc.exists) return;
+  const d = doc.data();
+  document.getElementById('detailModalTitle').textContent = `${d.userName} — Week of ${d.weekStart}`;
+  let html = '<table><thead><tr><th>Project</th>';
+  DAY_LABELS.forEach(l => html += `<th class="text-center">${l}</th>`);
+  html += '<th class="text-center">Total</th></tr></thead><tbody>';
+  const projMap = {};
+  projects.forEach(p => projMap[p.id] = p.name);
+  // Collect all project IDs used
+  const usedIds = new Set();
+  DAYS.forEach(day => {
+    if (d.entries[day]) Object.keys(d.entries[day]).forEach(pid => usedIds.add(pid));
+  });
+  usedIds.forEach(pid => {
+    let rowTotal = 0;
+    html += `<tr><td>${esc(projMap[pid] || pid)}</td>`;
+    DAYS.forEach(day => {
+      const v = (d.entries[day] && d.entries[day][pid]) || 0;
+      rowTotal += v;
+      html += `<td class="text-center">${v || ''}</td>`;
+    });
+    html += `<td class="text-center total-cell">${rowTotal.toFixed(2).replace(/\.00$/,'')}</td></tr>`;
+  });
+  // Day totals row
+  html += '<tr><td><strong>Total</strong></td>';
+  let gt = 0;
+  DAYS.forEach(day => {
+    let dt = 0;
+    if (d.entries[day]) Object.values(d.entries[day]).forEach(v => dt += v);
+    gt += dt;
+    html += `<td class="text-center total-cell">${dt.toFixed(2).replace(/\.00$/,'')}</td>`;
+  });
+  html += `<td class="text-center total-cell">${gt.toFixed(2).replace(/\.00$/,'')}</td></tr>`;
+  html += '</tbody></table>';
+  document.getElementById('detailModalBody').innerHTML = html;
+  openModal('timesheetDetailModal');
+}
+
+// =====================================================
+// REPORTS (Admin)
+// =====================================================
+async function generateReport() {
+  const personId = document.getElementById('reportPerson').value;
+  const projectId = document.getElementById('reportProject').value;
+  const from = document.getElementById('reportFrom').value;
+  const to = document.getElementById('reportTo').value;
+  let query = db.collection('timesheets').orderBy('weekStart', 'desc');
+  if (personId) {
+    query = db.collection('timesheets').where('userId', '==', personId).orderBy('weekStart', 'desc');
+  }
+  const snap = await query.get();
+  let docs = [];
+  snap.forEach(doc => docs.push({ id: doc.id, ...doc.data() }));
+  if (from) docs = docs.filter(d => d.weekStart >= from);
+  if (to) docs = docs.filter(d => d.weekStart <= to);
+
+  // Build summary: per person per project
+  const projMap = {};
+  projects.forEach(p => projMap[p.id] = p.name);
+  const summary = {}; // { personName: { projectId: hours } }
+  let grandTotal = 0;
+  docs.forEach(d => {
+    if (!summary[d.userName]) summary[d.userName] = {};
+    DAYS.forEach(day => {
+      if (d.entries[day]) {
+        Object.entries(d.entries[day]).forEach(([pid, hrs]) => {
+          if (projectId && pid !== projectId) return;
+          summary[d.userName][pid] = (summary[d.userName][pid] || 0) + hrs;
+          grandTotal += hrs;
+        });
+      }
+    });
+  });
+
+  const container = document.getElementById('reportResults');
+  if (Object.keys(summary).length === 0) {
+    container.innerHTML = '<div class="card"><div class="empty-state"><p>No data matches your filters.</p></div></div>';
+    return;
+  }
+
+  // Collect all project IDs in the data
+  const allPids = new Set();
+  Object.values(summary).forEach(pm => Object.keys(pm).forEach(pid => allPids.add(pid)));
+  const pidArr = [...allPids];
+
+  let html = `<div class="stats-row">
+    <div class="stat-card"><div class="stat-label">Total Hours</div><div class="stat-value">${grandTotal.toFixed(1)}</div></div>
+    <div class="stat-card"><div class="stat-label">People</div><div class="stat-value">${Object.keys(summary).length}</div></div>
+    <div class="stat-card"><div class="stat-label">Timesheets</div><div class="stat-value">${docs.length}</div></div>
+  </div>`;
+
+  // Per-person breakdown
+  html += '<div class="card"><h3>Hours by Person &amp; Project</h3><table><thead><tr><th>Person</th>';
+  pidArr.forEach(pid => html += `<th class="text-center">${esc(projMap[pid] || pid)}</th>`);
+  html += '<th class="text-center">Total</th></tr></thead><tbody>';
+  Object.entries(summary).forEach(([name, pdata]) => {
+    let personTotal = 0;
+    html += `<tr><td>${esc(name)}</td>`;
+    pidArr.forEach(pid => {
+      const v = pdata[pid] || 0;
+      personTotal += v;
+      html += `<td class="text-center">${v ? v.toFixed(2).replace(/\.00$/,'') : ''}</td>`;
+    });
+    html += `<td class="text-center total-cell">${personTotal.toFixed(2).replace(/\.00$/,'')}</td></tr>`;
+  });
+  // Project totals row
+  html += '<tr><td><strong>Total</strong></td>';
+  pidArr.forEach(pid => {
+    let pt = 0;
+    Object.values(summary).forEach(pm => pt += (pm[pid] || 0));
+    html += `<td class="text-center total-cell">${pt.toFixed(2).replace(/\.00$/,'')}</td>`;
+  });
+  html += `<td class="text-center total-cell">${grandTotal.toFixed(2).replace(/\.00$/,'')}</td></tr>`;
+  html += '</tbody></table></div>';
+
+  // Weekly breakdown
+  html += '<div class="card"><h3>Weekly Breakdown</h3><table><thead><tr><th>Week</th><th>Person</th>';
+  pidArr.forEach(pid => html += `<th class="text-center">${esc(projMap[pid] || pid)}</th>`);
+  html += '<th class="text-center">Total</th></tr></thead><tbody>';
+  docs.forEach(d => {
+    let weekTotal = 0;
+    html += `<tr><td>${d.weekStart}</td><td>${esc(d.userName)}</td>`;
+    pidArr.forEach(pid => {
+      let v = 0;
+      DAYS.forEach(day => {
+        if (d.entries[day] && d.entries[day][pid]) v += d.entries[day][pid];
+      });
+      weekTotal += v;
+      if (projectId && pid !== projectId) { html += '<td></td>'; return; }
+      html += `<td class="text-center">${v ? v.toFixed(2).replace(/\.00$/,'') : ''}</td>`;
+    });
+    html += `<td class="text-center total-cell">${weekTotal.toFixed(2).replace(/\.00$/,'')}</td></tr>`;
+  });
+  html += '</tbody></table></div>';
+  container.innerHTML = html;
+}
+
+// =====================================================
+// NAVIGATION
+// =====================================================
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(`page-${page}`).classList.add('active');
+  document.querySelectorAll('.sidebar-nav a[data-page]').forEach(a => {
+    a.classList.toggle('active', a.dataset.page === page);
+  });
+  // Load data for the page
+  if (page === 'my-history') loadMyHistory();
+  if (page === 'all-timesheets') { populateFilterDropdowns(); loadAllTimesheets(); }
+  if (page === 'reports') { populateReportDropdowns(); }
+  if (page === 'manage-projects') renderProjectsTable();
+  if (page === 'manage-users') renderUsersTable();
+  if (page === 'entry') onWeekDateChange();
+}
+
+function populateFilterDropdowns() {
+  const sel = document.getElementById('filterPerson');
+  sel.innerHTML = '<option value="">All People</option>';
+  allUsers.forEach(u => {
+    sel.innerHTML += `<option value="${u.id}">${esc(u.displayName)}</option>`;
+  });
+}
+
+function populateReportDropdowns() {
+  const pSel = document.getElementById('reportPerson');
+  pSel.innerHTML = '<option value="">All People</option>';
+  allUsers.forEach(u => {
+    pSel.innerHTML += `<option value="${u.id}">${esc(u.displayName)}</option>`;
+  });
+  const prSel = document.getElementById('reportProject');
+  prSel.innerHTML = '<option value="">All Projects</option>';
+  projects.forEach(p => {
+    prSel.innerHTML += `<option value="${p.id}">${esc(p.name)}</option>`;
+  });
+}
+
+// =====================================================
+// MODAL HELPERS
+// =====================================================
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(ov => {
+  ov.addEventListener('click', (e) => {
+    if (e.target === ov) ov.classList.remove('show');
+  });
+});
+
+// =====================================================
+// UTILITIES
+// =====================================================
+function esc(str) {
+  if (!str) return '';
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+</script>
+</body>
+</html>
